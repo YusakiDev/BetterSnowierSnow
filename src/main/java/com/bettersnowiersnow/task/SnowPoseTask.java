@@ -1,19 +1,25 @@
 package com.bettersnowiersnow.task;
 
+import com.bettersnowiersnow.BetterSnowierSnow;
 import com.bettersnowiersnow.config.Settings;
 import com.bettersnowiersnow.utils.Utilities;
+import com.tcoded.folialib.FoliaLib;
+import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.Snow;
+import org.bukkit.entity.Player;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * Pose Snow using the new Smooth Strategy
+ * Now Folia-compatible using per-player region scheduling
  *
  * @author JimiIT92
  */
@@ -21,29 +27,80 @@ public class SnowPoseTask implements Runnable {
 
     /**
      * Run the Task
+     * For Folia: This schedules per-player region tasks instead of global iteration
      */
     @Override
     public void run() {
-        Utilities.getLoadedChunks().forEach(chunk -> {
-            if(Utilities.shouldPoseSnow()) {
-                Set<Block> blocks = getRandomBlocksAtMinLevel(chunk);
-                if(blocks != null && !blocks.isEmpty()) {
-                    blocks.stream().filter(Objects::nonNull).forEach(block -> {
-                        Snow snow;
-                        int increase = 1;
-                        if (!Utilities.isSnowLayer(block)) {
-                            block = Utilities.getRelativeBlock(block, BlockFace.UP);
-                            block.setType(Material.SNOW);
-                            increase = 0;
-                        }
-                        try {
-                            snow = Utilities.cast(block);
-                            Utilities.increaseSnowLayersFromPosing(block, snow, increase);
-                        } catch (Exception ignored) { }
-                    });
+        FoliaLib foliaLib = BetterSnowierSnow.getFoliaLib();
+        
+        // On Folia, we need to process each player's region separately
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!Utilities.isValidWorld(player.getWorld())) {
+                continue;
+            }
+            
+            // Schedule a task in the player's region to process nearby chunks
+            final Player p = player; // Make effectively final for lambda
+            foliaLib.getScheduler().runAtEntity(player, (task) -> {
+                processPlayerRegion(p);
+            });
+        }
+    }
+    
+    /**
+     * Process snow placement around a specific player
+     * This runs on the player's region thread, making it Folia-safe
+     *
+     * @param player Player whose region to process
+     */
+    private void processPlayerRegion(Player player) {
+        if (!Utilities.shouldPoseSnow()) {
+            return;
+        }
+        
+        Location playerLoc = player.getLocation();
+        int playerChunkX = playerLoc.getBlockX() >> 4;
+        int playerChunkZ = playerLoc.getBlockZ() >> 4;
+        World world = player.getWorld();
+        final int viewDistance = Math.min(Bukkit.getViewDistance(), 7);
+        
+        // Process chunks around the player
+        for (int x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
+            for (int z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
+                try {
+                    Chunk chunk = world.getChunkAt(x, z);
+                    if (chunk.isLoaded() && !Utilities.isChunkExcluded(chunk)) {
+                        processChunk(chunk);
+                    }
+                } catch (Exception ignored) {
+                    // Skip inaccessible chunks
                 }
             }
-        });
+        }
+    }
+    
+    /**
+     * Process a single chunk for snow placement
+     *
+     * @param chunk Chunk to process
+     */
+    private void processChunk(Chunk chunk) {
+        Set<Block> blocks = getRandomBlocksAtMinLevel(chunk);
+        if (blocks != null && !blocks.isEmpty()) {
+            blocks.stream().filter(Objects::nonNull).forEach(block -> {
+                Snow snow;
+                int increase = 1;
+                if (!Utilities.isSnowLayer(block)) {
+                    block = Utilities.getRelativeBlock(block, BlockFace.UP);
+                    block.setType(Material.SNOW);
+                    increase = 0;
+                }
+                try {
+                    snow = Utilities.cast(block);
+                    Utilities.increaseSnowLayersFromPosing(block, snow, increase);
+                } catch (Exception ignored) { }
+            });
+        }
     }
 
     /**

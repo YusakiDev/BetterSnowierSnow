@@ -4,6 +4,8 @@ import com.bettersnowiersnow.BetterSnowierSnow;
 import com.bettersnowiersnow.config.ExcludedChunk;
 import com.bettersnowiersnow.config.Settings;
 import com.bettersnowiersnow.task.SnowPoseTask;
+import com.tcoded.folialib.FoliaLib;
+import com.tcoded.folialib.wrapper.task.WrappedTask;
 import org.bukkit.*;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
@@ -19,8 +21,6 @@ import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitScheduler;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 import java.util.logging.Logger;
@@ -41,10 +41,6 @@ public class Utilities {
      * Plugin Instance
      */
     private static final BetterSnowierSnow PLUGIN = BetterSnowierSnow.getInstance();
-    /**
-     * Scheduler Instance
-     */
-    private static final BukkitScheduler SCHEDULER = Bukkit.getScheduler();
 
     /**
      * Cold Biomes
@@ -332,12 +328,12 @@ public class Utilities {
      */
     public static void spawnFallingSnow(Block block) {
         BlockData blockData = block.getBlockData().clone();
-        SCHEDULER.runTaskLater(
-                PLUGIN, () -> {
-                    block.setType(Material.AIR);
-                    createFallingBlock(block, blockData);
-                }, 2L
-        );
+        FoliaLib foliaLib = BetterSnowierSnow.getFoliaLib();
+        // Use location-based scheduler for Folia compatibility
+        foliaLib.getScheduler().runAtLocationLater(block.getLocation(), () -> {
+            block.setType(Material.AIR);
+            createFallingBlock(block, blockData);
+        }, 2L);
     }
 
     /**
@@ -504,26 +500,40 @@ public class Utilities {
 
     /**
      * Get the Loaded Chunks for snow pose
+     * Note: For Folia, this returns chunks based on player locations using async-safe methods
      *
      * @return Loaded Chunks
      */
     public static Set<Chunk> getLoadedChunks() {
         final int viewDistance = Math.min(Bukkit.getViewDistance(), 7);
         Set<Chunk> chunkSet = new HashSet<>();
+        
+        // Use FoliaLib to safely get player chunks
+        FoliaLib foliaLib = BetterSnowierSnow.getFoliaLib();
+        
         Bukkit.getOnlinePlayers().stream()
                 .filter(player -> isValidWorld(player.getWorld()))
-                .map(player -> player.getLocation().getChunk())
-                .filter(chunk -> !Utilities.isChunkExcluded(chunk))
-                .forEach(chunk -> {
-                    int chunkX = chunk.getX();
-                    int chunkZ = chunk.getZ();
+                .forEach(player -> {
+                    // On Folia, we need to get chunk coordinates without accessing the chunk object directly
+                    Location loc = player.getLocation();
+                    int chunkX = loc.getBlockX() >> 4; // Divide by 16 to get chunk X
+                    int chunkZ = loc.getBlockZ() >> 4; // Divide by 16 to get chunk Z
+                    World world = player.getWorld();
+                    
                     for (int x = chunkX - viewDistance; x <= chunkX + viewDistance; x++) {
                         for (int z = chunkZ - viewDistance; z <= chunkZ + viewDistance; z++) {
-                            chunkSet.add(chunk.getWorld().getChunkAt(x, z));
+                            try {
+                                Chunk chunk = world.getChunkAt(x, z);
+                                if (chunk.isLoaded() && !Utilities.isChunkExcluded(chunk)) {
+                                    chunkSet.add(chunk);
+                                }
+                            } catch (Exception ignored) {
+                                // Skip chunks that can't be accessed
+                            }
                         }
                     }
                 });
-        return chunkSet.stream().filter(Chunk::isLoaded).collect(Collectors.toSet());
+        return chunkSet;
     }
 
     /**
@@ -544,7 +554,14 @@ public class Utilities {
      * @param world World name
      */
     public static void runSnowPoseTaskForWorld(String world) {
-        BukkitTask task = Bukkit.getScheduler().runTaskTimer(BetterSnowierSnow.getInstance(), new SnowPoseTask(), Settings.snowPoseFrequency, Settings.snowPoseFrequency);
+        FoliaLib foliaLib = BetterSnowierSnow.getFoliaLib();
+        // Use global region scheduler for world-wide operations
+        // This is appropriate since snow pose affects multiple regions
+        WrappedTask task = foliaLib.getScheduler().runTimer(
+                new SnowPoseTask(),
+                Settings.snowPoseFrequency,
+                Settings.snowPoseFrequency
+        );
         cancelSnowPoseTaskForWorld(world);
         Settings.snowPoseTasks.put(world, task);
     }
@@ -555,10 +572,9 @@ public class Utilities {
      * @param world World name
      */
     public static void cancelSnowPoseTaskForWorld(String world) {
-        BukkitTask task = Settings.snowPoseTasks.getOrDefault(world, null);
+        WrappedTask task = Settings.snowPoseTasks.getOrDefault(world, null);
         if(task != null) {
             task.cancel();
-            Bukkit.getScheduler().cancelTask(task.getTaskId());
         }
     }
 

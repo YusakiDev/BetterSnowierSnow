@@ -4,6 +4,7 @@ import com.bettersnowiersnow.command.ReloadCommand;
 import com.bettersnowiersnow.config.Settings;
 import com.bettersnowiersnow.event.*;
 import com.bettersnowiersnow.utils.Utilities;
+import com.tcoded.folialib.FoliaLib;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.PluginManager;
@@ -23,11 +24,17 @@ public final class BetterSnowierSnow extends JavaPlugin {
     private static BetterSnowierSnow instance;
 
     /**
+     * FoliaLib Instance for cross-platform scheduler compatibility
+     */
+    private static FoliaLib foliaLib;
+
+    /**
      * Enable the plugin
      */
     @Override
     public void onEnable() {
         instance = this;
+        foliaLib = new FoliaLib(this);
         saveDefaultConfig();
         reloadConfig();
         getConfig().options().copyDefaults(true);
@@ -37,7 +44,9 @@ public final class BetterSnowierSnow extends JavaPlugin {
         if(Settings.metrics) {
             new Metrics(this, 9912);
         }
-        Objects.requireNonNull(this.getCommand("reload")).setExecutor(new ReloadCommand());
+        ReloadCommand reloadCommand = new ReloadCommand();
+        Objects.requireNonNull(this.getCommand("bettersnow")).setExecutor(reloadCommand);
+        Objects.requireNonNull(this.getCommand("bettersnow")).setTabCompleter(reloadCommand);
     }
 
     /**
@@ -54,11 +63,13 @@ public final class BetterSnowierSnow extends JavaPlugin {
      */
     @Override
     public void onDisable() {
+        // Cancel all FoliaLib scheduled tasks
+        if(foliaLib != null) {
+            foliaLib.getScheduler().cancelAllTasks();
+        }
+        // Clear the task map
         if(Settings.snowPoseTasks != null) {
-            Settings.snowPoseTasks.values().forEach(task -> {
-                Bukkit.getScheduler().cancelTask(task.getTaskId());
-                task.cancel();
-            });
+            Settings.snowPoseTasks.clear();
         }
     }
 
@@ -101,5 +112,14 @@ public final class BetterSnowierSnow extends JavaPlugin {
      */
     public static BetterSnowierSnow getInstance() {
         return instance;
+    }
+
+    /**
+     * Get the FoliaLib Instance
+     *
+     * @return FoliaLib Instance
+     */
+    public static FoliaLib getFoliaLib() {
+        return foliaLib;
     }
 }

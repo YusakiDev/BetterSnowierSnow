@@ -1,8 +1,8 @@
 package com.bettersnowiersnow.config;
 
 import com.bettersnowiersnow.BetterSnowierSnow;
+import com.tcoded.folialib.wrapper.task.WrappedTask;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -98,7 +98,7 @@ public class Settings {
     /**
      * Snow Pose Tasks
      */
-    public static HashMap<String, BukkitTask> snowPoseTasks = new HashMap<>();
+    public static HashMap<String, WrappedTask> snowPoseTasks = new HashMap<>();
 
     /**
      * Load configuration

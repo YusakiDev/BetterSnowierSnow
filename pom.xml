@@ -6,7 +6,7 @@
 
     <groupId>com.bettersnowiersnow</groupId>
     <artifactId>BetterSnowierSnow</artifactId>
-    <version>1.4.5-1.21.10</version>
+    <version>1.4.5-1.21.8</version>
     <packaging>jar</packaging>
 
     <name>BetterSnowierSnow</name>
@@ -38,6 +38,10 @@
                         <relocation>
                             <pattern>org.bstats</pattern>
                             <shadedPattern>com.bettersnowiersnow</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>com.tcoded.folialib</pattern>
+                            <shadedPattern>com.bettersnowiersnow.lib.folialib</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
@@ -79,19 +83,29 @@
             <id>maven-snapshots</id>
             <url>https://repository.apache.org/content/repositories/snapshots/</url>
         </repository>
+        <repository>
+            <id>tcoded-releases</id>
+            <url>https://repo.tcoded.com/releases</url>
+        </repository>
     </repositories>
 
     <dependencies>
         <dependency>
             <groupId>org.spigotmc</groupId>
             <artifactId>spigot-api</artifactId>
-            <version>1.21.10-R0.1-SNAPSHOT</version>
+            <version>1.21.8-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.bstats</groupId>
             <artifactId>bstats-bukkit</artifactId>
             <version>3.0.0</version>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.tcoded</groupId>
+            <artifactId>FoliaLib</artifactId>
+            <version>0.5.1</version>
             <scope>compile</scope>
         </dependency>
     </dependencies>

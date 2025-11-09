@@ -36,7 +36,7 @@ snowPoseFrequency: 20
 # be used as value.
 # Also negative values will be ignored and 0 will
 # be used as value
-snowPoseMaxLayers: 4
+snowPoseMaxLayers: 6
 # How many snow layers will be posed per ticks.
 # Negative values will be ignored and 1 will be used as value.
 # Any value above 256 will be ignored and 256 will be used as value.
@@ -66,7 +66,7 @@ snowPoseIgnoredChunks:
 # For min layers, values above 7 will be ignored
 # and 7 will be used as value.
 # WARNING: this may be memory consuming
-slownessOnSnow: true
+slownessOnSnow: false
 slownessMinLayers: 1
 slownessStrength: 1
 # Prevent slowness effect (if active) from being applied

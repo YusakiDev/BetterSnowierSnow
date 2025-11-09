@@ -4,9 +4,18 @@ main: com.bettersnowiersnow.BetterSnowierSnow
 api-version: 1.13
 load: POSTWORLD
 prefix: BetterSnowierSnow
+folia-supported: true
 authors: [ JimiIT922 ]
 description: Make snow act more realistically! Inspired by the Snowier Snow plugin by hobblyhobo
 website: https://github.com/JimiIT92/BetterSnowierSnow
 commands:
-  reload:
-    aliases: r
+  bettersnow:
+    description: Main command for BetterSnowierSnow
+    usage: /<command> reload
+    aliases: [bss]
+    permission: bettersnowiersnow.admin
+    permission-message: §cYou don't have permission to use this command!
+permissions:
+  bettersnowiersnow.admin:
+    description: Allows access to BetterSnowierSnow admin commands
+    default: op
